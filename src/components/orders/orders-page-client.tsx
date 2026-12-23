@@ -3,7 +3,8 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { Download, RefreshCw } from "lucide-react";
+import { formatOrderLineItemsText } from "@/lib/orders/format-products";
 import type { Order, OrderLineItem } from "@/types/orders";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -72,6 +73,8 @@ export function OrdersPageClient() {
   const [sortField, setSortField] = useState("dateCreated");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
   const [hiddenColumns, setHiddenColumns] = useState<string[]>([]);
   const [internalStatusOptions, setInternalStatusOptions] = useState<
@@ -163,6 +166,51 @@ export function OrdersPageClient() {
     }
   }
 
+  async function exportToExcel() {
+    setExporting(true);
+    setExportError(null);
+    try {
+      const quickDates = parseQuickDateFilter(quick);
+      const params = new URLSearchParams({
+        sortField,
+        sortDir,
+      });
+      if (status) params.set("status", status);
+      if (customer) params.set("customer", customer);
+      if (product) params.set("product", product);
+      if (orderNumber) params.set("orderNumber", orderNumber);
+      if (quickDates.dateFrom) params.set("dateFrom", quickDates.dateFrom);
+      if (quickDates.dateTo) params.set("dateTo", quickDates.dateTo);
+      if (hasPersonalization) {
+        params.set("hasPersonalization", hasPersonalization);
+      }
+
+      const res = await fetch(`/api/orders/export?${params.toString()}`);
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        setExportError(data?.error ?? "Não foi possível exportar.");
+        return;
+      }
+
+      const blob = await res.blob();
+      const disposition = res.headers.get("Content-Disposition");
+      const match = disposition?.match(/filename="([^"]+)"/);
+      const filename = match?.[1] ?? "encomendas-cp.xlsx";
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setExportError("Erro de rede ao exportar.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   function clearFilters() {
     setStatus("");
     setQuick("all");
@@ -195,9 +243,15 @@ export function OrdersPageClient() {
         </div>
         <OrdersToolbarActions
           loading={loading}
+          exporting={exporting}
           onRefresh={() => void fetchOrders()}
+          onExport={() => void exportToExcel()}
         />
       </div>
+
+      {exportError ? (
+        <p className="text-sm text-red-600">{exportError}</p>
+      ) : null}
 
       <Card className="space-y-3">
         <FiltersPanel
@@ -471,13 +525,21 @@ function Th({
 
 function OrdersToolbarActions({
   loading,
+  exporting,
   onRefresh,
+  onExport,
 }: {
   loading: boolean;
+  exporting: boolean;
   onRefresh: () => void;
+  onExport: () => void;
 }) {
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
+      <Button variant="primary" onClick={onExport} disabled={exporting || loading}>
+        <Download className="h-4 w-4" />
+        {exporting ? "A exportar…" : "Exportar Excel"}
+      </Button>
       <Button variant="secondary" onClick={onRefresh} disabled={loading}>
         <RefreshCw className="h-4 w-4" />
         Atualizar
@@ -633,12 +695,7 @@ function formatOrderTotal(total: string, currency: string): string {
 }
 
 function formatOrderProductNamesTitle(lineItems: OrderLineItem[]): string {
-  return lineItems
-    .map((li) => {
-      const qty = li.quantity > 1 ? ` ×${li.quantity}` : "";
-      return `${li.name}${qty}`;
-    })
-    .join(", ");
+  return formatOrderLineItemsText(lineItems).replace(/ \(×/g, " ×");
 }
 
 function OrderProductNamesInline({

@@ -145,6 +145,77 @@ async function withStoredMaqueteStatuses(orders: Order[]): Promise<Order[]> {
   }));
 }
 
+const EXPORT_MAX_ORDERS = 2500;
+const EXPORT_PAGE_SIZE = 100;
+
+export async function listOrdersForExport(params: {
+  filters: OrderFilters;
+  sort: OrderSort;
+}): Promise<Order[]> {
+  if (isDemoMode()) {
+    const driveFilters = {
+      hasPersonalization: params.filters.hasPersonalization,
+      hasDriveFolder: params.filters.hasDriveFolder,
+    };
+    const baseFilters = { ...params.filters };
+    delete baseFilters.hasPersonalization;
+    delete baseFilters.hasDriveFolder;
+
+    let filtered = applyOrderFilters(DEMO_ORDERS, baseFilters);
+    filtered = sortOrders(filtered, params.sort);
+    filtered = await withMaqueteThumbnails(filtered);
+    filtered = applyOrderFilters(filtered, driveFilters);
+    return filtered.slice(0, EXPORT_MAX_ORDERS);
+  }
+
+  const driveFilters = {
+    hasPersonalization: params.filters.hasPersonalization,
+    hasDriveFolder: params.filters.hasDriveFolder,
+  };
+  const localFilters = {
+    customer: params.filters.customer,
+    product: params.filters.product,
+    minQuantity: params.filters.minQuantity,
+  };
+
+  const collected: Order[] = [];
+  let page = 1;
+  let totalPages = 1;
+
+  while (page <= totalPages && collected.length < EXPORT_MAX_ORDERS) {
+    const wc = await fetchOrdersPage({
+      page,
+      perPage: EXPORT_PAGE_SIZE,
+      status: params.filters.status,
+      search: params.filters.search ?? params.filters.orderNumber,
+      after: params.filters.dateFrom,
+      before: params.filters.dateTo,
+    });
+    totalPages = wc.totalPages;
+    collected.push(...wc.orders);
+    page += 1;
+  }
+
+  let orders = collected.slice(0, EXPORT_MAX_ORDERS);
+  if (
+    localFilters.customer ||
+    localFilters.product ||
+    localFilters.minQuantity != null
+  ) {
+    orders = applyOrderFilters(orders, localFilters);
+  }
+  orders = sortOrders(orders, params.sort);
+  orders = await withMaqueteThumbnails(orders);
+  if (
+    driveFilters.hasPersonalization != null ||
+    driveFilters.hasDriveFolder != null
+  ) {
+    orders = applyOrderFilters(orders, driveFilters);
+  }
+
+  return orders;
+}
+
 export async function getOrderDetail(
   idOrNumber: string,
 ): Promise<Order | null> {
