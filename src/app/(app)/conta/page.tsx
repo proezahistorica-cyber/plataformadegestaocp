@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { useTheme } from "@/components/theme/theme-provider";
 import { Moon, Sun } from "lucide-react";
 import { TwoFactorSettings } from "@/components/auth/two-factor-settings";
-import Link from "next/link";
 
 export default function ContaPage() {
   const router = useRouter();
@@ -41,12 +40,6 @@ export default function ContaPage() {
           {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           Alternar modo {theme === "dark" ? "claro" : "escuro"}
         </Button>
-        <Link
-          href="/registos-login"
-          className="block text-sm font-medium text-blue-600 hover:underline"
-        >
-          Ver registos de login
-        </Link>
         <Button variant="danger" onClick={() => void logout()}>
           Terminar sessão
         </Button>

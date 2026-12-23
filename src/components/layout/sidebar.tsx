@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import {
   Activity,
   Files,
-  History,
   Menu,
   Settings,
   ShoppingBag,
@@ -21,7 +20,6 @@ const nav = [
   { href: "/ficheiros", label: "Ficheiros associados", icon: Files },
   { href: "/configuracao", label: "Configuração", icon: Settings },
   { href: "/estado-ligacoes", label: "Estado das ligações", icon: Activity },
-  { href: "/registos-login", label: "Registos de login", icon: History },
   { href: "/conta", label: "Conta", icon: User },
 ];
 

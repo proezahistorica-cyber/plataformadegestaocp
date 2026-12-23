@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
-import { RefreshCw, Search } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import type { Order, OrderLineItem } from "@/types/orders";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -63,8 +63,6 @@ export function OrdersPageClient() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
-  const [searchDraft, setSearchDraft] = useState("");
-  const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [quick, setQuick] = useState<QuickFilter>("all");
   const [customer, setCustomer] = useState("");
@@ -76,7 +74,6 @@ export function OrdersPageClient() {
   const [loading, setLoading] = useState(true);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
   const [hiddenColumns, setHiddenColumns] = useState<string[]>([]);
-  const [showFilters, setShowFilters] = useState(false);
   const [internalStatusOptions, setInternalStatusOptions] = useState<
     InternalOrderStatusOption[]
   >([]);
@@ -109,7 +106,6 @@ export function OrdersPageClient() {
       sortField,
       sortDir,
     });
-    if (search) params.set("search", search);
     if (status) params.set("status", status);
     if (customer) params.set("customer", customer);
     if (product) params.set("product", product);
@@ -128,7 +124,6 @@ export function OrdersPageClient() {
   }, [
     page,
     perPage,
-    search,
     status,
     customer,
     product,
@@ -168,14 +163,7 @@ export function OrdersPageClient() {
     }
   }
 
-  function applySearch() {
-    setSearch(searchDraft.trim());
-    setPage(1);
-  }
-
   function clearFilters() {
-    setSearchDraft("");
-    setSearch("");
     setStatus("");
     setQuick("all");
     setCustomer("");
@@ -208,33 +196,25 @@ export function OrdersPageClient() {
         <OrdersToolbarActions
           loading={loading}
           onRefresh={() => void fetchOrders()}
-          onToggleFilters={() => setShowFilters((v) => !v)}
         />
       </div>
 
       <Card className="space-y-3">
-        <OrdersSearchBar
-          searchDraft={searchDraft}
-          setSearchDraft={setSearchDraft}
-          onSearch={() => applySearch()}
+        <FiltersPanel
+          status={status}
+          setStatus={setStatus}
+          quick={quick}
+          setQuick={setQuick}
+          customer={customer}
+          setCustomer={setCustomer}
+          product={product}
+          setProduct={setProduct}
+          orderNumber={orderNumber}
+          setOrderNumber={setOrderNumber}
+          hasPersonalization={hasPersonalization}
+          setHasPersonalization={setHasPersonalization}
+          onClear={clearFilters}
         />
-        {showFilters ? (
-          <FiltersPanel
-            status={status}
-            setStatus={setStatus}
-            quick={quick}
-            setQuick={setQuick}
-            customer={customer}
-            setCustomer={setCustomer}
-            product={product}
-            setProduct={setProduct}
-            orderNumber={orderNumber}
-            setOrderNumber={setOrderNumber}
-            hasPersonalization={hasPersonalization}
-            setHasPersonalization={setHasPersonalization}
-            onClear={clearFilters}
-          />
-        ) : null}
       </Card>
 
       <ColumnToggles
@@ -492,55 +472,17 @@ function Th({
 function OrdersToolbarActions({
   loading,
   onRefresh,
-  onToggleFilters,
 }: {
   loading: boolean;
   onRefresh: () => void;
-  onToggleFilters: () => void;
 }) {
   return (
     <div className="flex gap-2">
-      <Button variant="secondary" onClick={onToggleFilters}>
-        Filtros avançados
-      </Button>
       <Button variant="secondary" onClick={onRefresh} disabled={loading}>
         <RefreshCw className="h-4 w-4" />
         Atualizar
       </Button>
     </div>
-  );
-}
-
-function OrdersSearchBar({
-  searchDraft,
-  setSearchDraft,
-  onSearch,
-}: {
-  searchDraft: string;
-  setSearchDraft: (v: string) => void;
-  onSearch: () => void;
-}) {
-  return (
-    <form
-      className="flex flex-wrap gap-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSearch();
-      }}
-    >
-      <div className="relative min-w-[14rem] flex-1">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-        <Input
-          className="pl-9"
-          placeholder="Pesquisar encomendas, cliente, produto…"
-          value={searchDraft}
-          onChange={(e) => setSearchDraft(e.target.value)}
-        />
-      </div>
-      <Button type="submit" variant="primary" className="min-h-11">
-        Pesquisar
-      </Button>
-    </form>
   );
 }
 
@@ -706,7 +648,7 @@ function OrderProductNamesInline({
 }) {
   return (
     <p
-      className="max-w-[14rem] text-[10px] leading-snug text-slate-500 line-clamp-4 dark:text-slate-400"
+      className="max-w-[20rem] text-sm leading-snug text-slate-600 line-clamp-4 dark:text-slate-300"
       title={formatOrderProductNamesTitle(lineItems)}
     >
       {lineItems.map((li, index) => (
