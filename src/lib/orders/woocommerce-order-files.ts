@@ -127,3 +127,68 @@ export function orderHasPersonalizationFiles(
 
   return false;
 }
+
+/** Metas visíveis do Booster / CP (ex.: «2 - Escreva o texto…»), não atributos de variante. */
+export function isCustomerPersonalizationMetaKey(key: string): boolean {
+  if (key.startsWith("_")) {
+    return WCJ_PRODUCT_INPUT_FILE.test(key);
+  }
+  if (/^(attribute_|pa_)/i.test(key)) return false;
+  if (/^\d+\s*-\s*/.test(key)) return true;
+  return /personaliz|texto|escreva|nome|numero|número|bordado|monograma|gravação|gravacao|mensagem/i.test(
+    key,
+  );
+}
+
+function metaValueIsPersonalizationText(value: unknown): boolean {
+  const text = stringValue(value);
+  if (!text) return false;
+  if (valueLooksLikeFileUrl(text) || valueLooksLikeStoredUpload(text)) {
+    return false;
+  }
+  return true;
+}
+
+export function metaPairHasTextPersonalization(
+  key: string,
+  value: unknown,
+): boolean {
+  if (!isCustomerPersonalizationMetaKey(key)) return false;
+  if (metaPairHasFile(key, value)) return false;
+  return metaValueIsPersonalizationText(value);
+}
+
+/** Ficheiros ou texto de personalização (campos Booster, etc.). */
+export function orderHasPersonalizationContent(
+  orderMeta: MetaEntry[],
+  lineItemMeta: MetaEntry[],
+): boolean {
+  if (orderHasPersonalizationFiles(orderMeta, lineItemMeta)) return true;
+  for (const entry of orderMeta) {
+    if (metaPairHasTextPersonalization(entry.key, entry.value)) return true;
+  }
+  for (const entry of lineItemMeta) {
+    if (metaPairHasTextPersonalization(entry.key, entry.value)) return true;
+  }
+  return false;
+}
+
+export function extractPersonalizationDisplayText(
+  lineItems: { meta: { key: string; value: string }[] }[],
+): string | null {
+  const texts: string[] = [];
+  for (const li of lineItems) {
+    for (const m of li.meta) {
+      if (metaPairHasTextPersonalization(m.key, m.value)) {
+        texts.push(m.value.trim());
+      }
+    }
+  }
+  const seen = new Set<string>();
+  const unique = texts.filter((t) => {
+    if (seen.has(t)) return false;
+    seen.add(t);
+    return true;
+  });
+  return unique.length > 0 ? unique.join("\n") : null;
+}

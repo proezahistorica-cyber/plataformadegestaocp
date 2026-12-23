@@ -49,6 +49,8 @@ export interface Order {
   multibancoExpirationDisplay: string | null;
   paymentReferenceDisplay: string | null;
   hasPersonalization: boolean;
+  /** Texto de campos de personalização (ex. Booster), para vista na maquete. */
+  personalizationDisplayText?: string;
   hasDriveFolder?: boolean | null;
   maqueteImageId?: string | null;
   maqueteStatus?: MaqueteStatus;

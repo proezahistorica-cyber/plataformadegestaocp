@@ -23,7 +23,7 @@ export function OrderListIndicators({ order }: { order: Order }) {
       {showPersonalization ? (
         <span
           className="inline-flex w-fit items-center gap-1 rounded-md bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-800 dark:bg-violet-950/50 dark:text-violet-200"
-          title="Ficheiros de personalização na encomenda WooCommerce"
+          title="Personalização na encomenda (texto ou ficheiros WooCommerce)"
         >
           <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden />
           Personalizado

@@ -2,7 +2,10 @@ import { z } from "zod";
 import { getServerEnv, isWooCommerceConfigured } from "@/lib/config/env";
 import type { Order, OrderLineItem } from "@/types/orders";
 import { extractPaymentInfo } from "@/lib/orders/payment-info";
-import { orderHasPersonalizationFiles } from "@/lib/orders/woocommerce-order-files";
+import {
+  extractPersonalizationDisplayText,
+  orderHasPersonalizationContent,
+} from "@/lib/orders/woocommerce-order-files";
 import { getOrderStatusLabel } from "@/lib/orders/status-labels";
 import { stripHtml } from "@/lib/utils/text";
 
@@ -202,10 +205,12 @@ export function mapWooOrder(woo: WooOrder): Order {
   const lineItemMetaRaw = woo.line_items.flatMap((li) =>
     (li.meta_data ?? []).map((m) => ({ key: m.key, value: m.value })),
   );
-  const hasPersonalization = orderHasPersonalizationFiles(
+  const hasPersonalization = orderHasPersonalizationContent(
     rawMeta.map((m) => ({ key: m.key, value: m.value })),
     lineItemMetaRaw,
   );
+  const personalizationDisplayText =
+    extractPersonalizationDisplayText(lineItems);
   const payment = extractPaymentInfo(
     woo.payment_method,
     woo.payment_method_title,
@@ -237,6 +242,7 @@ export function mapWooOrder(woo: WooOrder): Order {
     customerNote: woo.customer_note,
     lineItems,
     hasPersonalization,
+    personalizationDisplayText: personalizationDisplayText ?? undefined,
     hasDriveFolder: null,
     meta: rawMeta.map((m) => ({
       key: m.key,

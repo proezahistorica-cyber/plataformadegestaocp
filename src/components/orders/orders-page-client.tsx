@@ -421,6 +421,7 @@ export function OrdersPageClient() {
                           <MaqueteThumb
                             imageId={order.maqueteImageId}
                             orderNumber={order.number}
+                            personalizationText={order.personalizationDisplayText}
                           />
                           <MaqueteStatusSelect
                             key={`${order.number}-${order.maqueteStatus ?? "nao-feita"}`}
@@ -501,14 +502,25 @@ export function OrdersPageClient() {
 function MaqueteThumb({
   imageId,
   orderNumber,
+  personalizationText,
 }: {
   imageId?: string | null;
   orderNumber: string;
+  personalizationText?: string | null;
 }) {
   const [failed, setFailed] = useState(false);
+  const label = personalizationText?.trim() ?? "";
+
+  if ((!imageId || failed) && !label) {
+    return <span className="text-xs text-slate-400">—</span>;
+  }
 
   if (!imageId || failed) {
-    return <span className="text-xs text-slate-400">—</span>;
+    return (
+      <div className="relative flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-dashed border-violet-200 bg-violet-50 p-1 dark:border-violet-800 dark:bg-violet-950/40">
+        <MaquetePersonalizationOverlay text={label} variant="standalone" />
+      </div>
+    );
   }
 
   return (
@@ -522,7 +534,29 @@ function MaqueteThumb({
         unoptimized
         onError={() => setFailed(true)}
       />
+      {label ? (
+        <MaquetePersonalizationOverlay text={label} variant="onImage" />
+      ) : null}
     </div>
+  );
+}
+
+function MaquetePersonalizationOverlay({
+  text,
+  variant,
+}: {
+  text: string;
+  variant: "onImage" | "standalone";
+}) {
+  const base =
+    variant === "onImage"
+      ? "absolute inset-x-0 top-0 z-10 bg-black/65 px-1 py-0.5 text-center text-[10px] font-semibold leading-tight text-white backdrop-blur-[1px]"
+      : "text-center text-xs font-semibold leading-snug text-violet-900 dark:text-violet-100";
+
+  return (
+    <p className={`${base} line-clamp-4 break-words`} title={text}>
+      {text}
+    </p>
   );
 }
 

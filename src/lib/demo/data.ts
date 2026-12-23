@@ -1,7 +1,10 @@
 import type { Order } from "@/types/orders";
 import { formatOrderDate } from "@/lib/orders/filter-sort";
 import { getOrderStatusLabel } from "@/lib/orders/status-labels";
-import { orderHasPersonalizationFiles } from "@/lib/orders/woocommerce-order-files";
+import {
+  extractPersonalizationDisplayText,
+  orderHasPersonalizationContent,
+} from "@/lib/orders/woocommerce-order-files";
 
 const paymentDefaults: Pick<
   Order,
@@ -31,10 +34,12 @@ function order(partial: DemoOrderInput): Order {
   return {
     ...paymentDefaults,
     ...partial,
-    hasPersonalization: orderHasPersonalizationFiles(
+    hasPersonalization: orderHasPersonalizationContent(
       meta,
       lineItems.flatMap((li) => li.meta),
     ),
+    personalizationDisplayText:
+      extractPersonalizationDisplayText(lineItems) ?? undefined,
     statusLabel: getOrderStatusLabel(partial.status),
   };
 }
