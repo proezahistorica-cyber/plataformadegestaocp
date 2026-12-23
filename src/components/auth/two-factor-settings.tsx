@@ -20,6 +20,10 @@ export function TwoFactorSettings() {
   const [confirmCode, setConfirmCode] = useState("");
   const [disablePassword, setDisablePassword] = useState("");
   const [disableCode, setDisableCode] = useState("");
+  const [addDevicePassword, setAddDevicePassword] = useState("");
+  const [addDeviceCode, setAddDeviceCode] = useState("");
+  const [addDeviceQr, setAddDeviceQr] = useState<string | null>(null);
+  const [addDeviceSecret, setAddDeviceSecret] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -99,6 +103,44 @@ export function TwoFactorSettings() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function revealEnrollmentForNewDevice() {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/auth/2fa/enrollment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          password: addDevicePassword,
+          code: addDeviceCode,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Não foi possível mostrar o QR.");
+        setAddDeviceQr(null);
+        setAddDeviceSecret(null);
+        return;
+      }
+      setAddDeviceQr(data.qrDataUrl);
+      setAddDeviceSecret(data.manualSecret);
+      setAddDevicePassword("");
+      setAddDeviceCode("");
+      setMessage(
+        "Leia este QR (ou a chave manual) no novo telemóvel. Os códigos passam a funcionar em todos os dispositivos registados.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function closeAddDeviceEnrollment() {
+    setAddDeviceQr(null);
+    setAddDeviceSecret(null);
+    setMessage(null);
   }
 
   async function disable() {
@@ -194,6 +236,65 @@ export function TwoFactorSettings() {
           <Button disabled={busy || confirmCode.length < 6} onClick={() => void confirmSetup()}>
             Confirmar ativação
           </Button>
+        </div>
+      ) : null}
+
+      {enabled ? (
+        <div className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+          <div>
+            <h3 className="text-sm font-semibold">Adicionar outro telemóvel</h3>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+              Use o mesmo QR ou chave num segundo telemóvel. Confirme a palavra-passe
+              e um código atual da app que já tem configurada.
+            </p>
+          </div>
+          {!addDeviceQr ? (
+            <>
+              <Input
+                type="password"
+                placeholder="Palavra-passe"
+                value={addDevicePassword}
+                onChange={(e) => setAddDevicePassword(e.target.value)}
+                autoComplete="current-password"
+              />
+              <Input
+                value={addDeviceCode}
+                onChange={(e) =>
+                  setAddDeviceCode(e.target.value.replace(/\D/g, "").slice(0, 8))
+                }
+                inputMode="numeric"
+                placeholder="Código 2FA atual"
+                autoComplete="one-time-code"
+              />
+              <Button
+                disabled={
+                  busy || addDevicePassword.length < 1 || addDeviceCode.length < 6
+                }
+                onClick={() => void revealEnrollmentForNewDevice()}
+              >
+                Mostrar QR para novo telemóvel
+              </Button>
+            </>
+          ) : (
+            <div className="space-y-3">
+              <Image
+                src={addDeviceQr}
+                alt="QR code para adicionar outro telemóvel ao 2FA"
+                width={220}
+                height={220}
+                className="rounded-lg border border-slate-200 dark:border-slate-700"
+                unoptimized
+              />
+              {addDeviceSecret ? (
+                <p className="break-all font-mono text-xs text-slate-600 dark:text-slate-400">
+                  Chave manual: {addDeviceSecret}
+                </p>
+              ) : null}
+              <Button variant="secondary" onClick={closeAddDeviceEnrollment}>
+                Fechar
+              </Button>
+            </div>
+          )}
         </div>
       ) : null}
 
