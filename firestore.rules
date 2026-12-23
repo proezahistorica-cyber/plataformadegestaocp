@@ -1,0 +1,11 @@
+rules_version = '2';
+
+// A CP Gestão usa apenas o Firebase Admin SDK no servidor (Vercel).
+// Nenhum acesso direto a partir do browser ou apps cliente.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

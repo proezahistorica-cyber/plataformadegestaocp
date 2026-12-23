@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+  <rect width="800" height="600" fill="#e8f0fe"/>
+  <rect x="120" y="80" width="560" height="440" rx="24" fill="#1d4ed8" opacity="0.9"/>
+  <text x="400" y="300" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="42" font-weight="bold">MAURO</text>
+  <text x="400" y="360" text-anchor="middle" fill="#bfdbfe" font-family="Arial,sans-serif" font-size="28">Frente — demo CP Gestão</text>
+</svg>
