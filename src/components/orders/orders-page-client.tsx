@@ -20,7 +20,7 @@ import {
 import { PaymentDetails } from "@/components/orders/payment-details";
 import {
   formatOrderDate,
-  parseQuickDateFilter,
+  resolveOrderDateFilters,
 } from "@/lib/orders/filter-sort";
 import {
   ALL_STATUS_OPTIONS,
@@ -66,6 +66,8 @@ export function OrdersPageClient() {
   const [perPage, setPerPage] = useState(25);
   const [status, setStatus] = useState("");
   const [quick, setQuick] = useState<QuickFilter>("all");
+  const [customDateFrom, setCustomDateFrom] = useState("");
+  const [customDateTo, setCustomDateTo] = useState("");
   const [customer, setCustomer] = useState("");
   const [product, setProduct] = useState("");
   const [orderNumber, setOrderNumber] = useState("");
@@ -102,7 +104,11 @@ export function OrdersPageClient() {
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
-    const quickDates = parseQuickDateFilter(quick);
+    const dateRange = resolveOrderDateFilters(
+      quick,
+      customDateFrom,
+      customDateTo,
+    );
     const params = new URLSearchParams({
       page: String(page),
       perPage: String(perPage),
@@ -113,8 +119,8 @@ export function OrdersPageClient() {
     if (customer) params.set("customer", customer);
     if (product) params.set("product", product);
     if (orderNumber) params.set("orderNumber", orderNumber);
-    if (quickDates.dateFrom) params.set("dateFrom", quickDates.dateFrom);
-    if (quickDates.dateTo) params.set("dateTo", quickDates.dateTo);
+    if (dateRange.dateFrom) params.set("dateFrom", dateRange.dateFrom);
+    if (dateRange.dateTo) params.set("dateTo", dateRange.dateTo);
     if (hasPersonalization)
       params.set("hasPersonalization", hasPersonalization);
 
@@ -132,6 +138,8 @@ export function OrdersPageClient() {
     product,
     orderNumber,
     quick,
+    customDateFrom,
+    customDateTo,
     hasPersonalization,
     sortField,
     sortDir,
@@ -170,7 +178,11 @@ export function OrdersPageClient() {
     setExporting(true);
     setExportError(null);
     try {
-      const quickDates = parseQuickDateFilter(quick);
+      const dateRange = resolveOrderDateFilters(
+        quick,
+        customDateFrom,
+        customDateTo,
+      );
       const params = new URLSearchParams({
         sortField,
         sortDir,
@@ -179,8 +191,8 @@ export function OrdersPageClient() {
       if (customer) params.set("customer", customer);
       if (product) params.set("product", product);
       if (orderNumber) params.set("orderNumber", orderNumber);
-      if (quickDates.dateFrom) params.set("dateFrom", quickDates.dateFrom);
-      if (quickDates.dateTo) params.set("dateTo", quickDates.dateTo);
+      if (dateRange.dateFrom) params.set("dateFrom", dateRange.dateFrom);
+      if (dateRange.dateTo) params.set("dateTo", dateRange.dateTo);
       if (hasPersonalization) {
         params.set("hasPersonalization", hasPersonalization);
       }
@@ -214,6 +226,8 @@ export function OrdersPageClient() {
   function clearFilters() {
     setStatus("");
     setQuick("all");
+    setCustomDateFrom("");
+    setCustomDateTo("");
     setCustomer("");
     setProduct("");
     setOrderNumber("");
@@ -259,6 +273,11 @@ export function OrdersPageClient() {
           setStatus={setStatus}
           quick={quick}
           setQuick={setQuick}
+          customDateFrom={customDateFrom}
+          setCustomDateFrom={setCustomDateFrom}
+          customDateTo={customDateTo}
+          setCustomDateTo={setCustomDateTo}
+          onDateFilterChange={() => setPage(1)}
           customer={customer}
           setCustomer={setCustomer}
           product={product}
@@ -493,13 +512,13 @@ function MaqueteThumb({
   }
 
   return (
-    <div className="relative h-14 w-14 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
+    <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
       <Image
         src={`/api/drive/file/${imageId}`}
         alt={`Maquete da encomenda ${orderNumber}`}
         fill
         className="object-cover"
-        sizes="56px"
+        sizes="112px"
         unoptimized
         onError={() => setFailed(true)}
       />
@@ -553,6 +572,11 @@ function FiltersPanel(props: {
   setStatus: (v: string) => void;
   quick: QuickFilter;
   setQuick: (v: QuickFilter) => void;
+  customDateFrom: string;
+  setCustomDateFrom: (v: string) => void;
+  customDateTo: string;
+  setCustomDateTo: (v: string) => void;
+  onDateFilterChange: () => void;
   customer: string;
   setCustomer: (v: string) => void;
   product: string;
@@ -563,6 +587,9 @@ function FiltersPanel(props: {
   setHasPersonalization: (v: string) => void;
   onClear: () => void;
 }) {
+  const customDatesActive =
+    props.customDateFrom.trim().length > 0 || props.customDateTo.trim().length > 0;
+
   const quickButtons: { id: QuickFilter; label: string }[] = [
     { id: "today", label: "Hoje" },
     { id: "yesterday", label: "Ontem" },
@@ -625,15 +652,54 @@ function FiltersPanel(props: {
           <option value="false">Sem personalização</option>
         </select>
       </label>
-      <div className="md:col-span-2 xl:col-span-3">
+      <div className="md:col-span-2 xl:col-span-3 space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:max-w-md">
+          <label className="text-sm">
+            Data personalizada — de
+            <Input
+              type="date"
+              className="mt-1"
+              value={props.customDateFrom}
+              onChange={(e) => {
+                props.setCustomDateFrom(e.target.value);
+                props.onDateFilterChange();
+              }}
+            />
+          </label>
+          <label className="text-sm">
+            Data personalizada — até
+            <Input
+              type="date"
+              className="mt-1"
+              value={props.customDateTo}
+              onChange={(e) => {
+                props.setCustomDateTo(e.target.value);
+                props.onDateFilterChange();
+              }}
+            />
+          </label>
+        </div>
+        <p className="text-xs text-slate-500">
+          Com datas personalizadas preenchidas, estes intervalos têm prioridade
+          sobre os atalhos abaixo (fuso horário Portugal).
+        </p>
         <p className="mb-2 text-sm font-medium">Filtros rápidos</p>
         <div className="flex flex-wrap gap-2">
           {quickButtons.map((b) => (
             <Button
               key={b.id}
-              variant={props.quick === b.id ? "primary" : "secondary"}
+              variant={
+                !customDatesActive && props.quick === b.id
+                  ? "primary"
+                  : "secondary"
+              }
               className="min-h-10"
-              onClick={() => props.setQuick(b.id)}
+              onClick={() => {
+                props.setCustomDateFrom("");
+                props.setCustomDateTo("");
+                props.setQuick(b.id);
+                props.onDateFilterChange();
+              }}
             >
               {b.label}
             </Button>

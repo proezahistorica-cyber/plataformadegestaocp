@@ -1,4 +1,4 @@
-import { formatInTimeZone, toDate } from "date-fns-tz";
+import { formatInTimeZone, fromZonedTime, toDate } from "date-fns-tz";
 import {
   endOfDay,
   endOfMonth,
@@ -51,6 +51,43 @@ export function parseQuickDateFilter(
     dateFrom: startOfMonth(now).toISOString(),
     dateTo: endOfMonth(now).toISOString(),
   };
+}
+
+const DATE_INPUT = /^\d{4}-\d{2}-\d{2}$/;
+
+function calendarDayStartIso(yyyyMmDd: string): string {
+  return fromZonedTime(`${yyyyMmDd}T00:00:00.000`, TZ).toISOString();
+}
+
+function calendarDayEndIso(yyyyMmDd: string): string {
+  return fromZonedTime(`${yyyyMmDd}T23:59:59.999`, TZ).toISOString();
+}
+
+export function parseCustomDateFilter(
+  from: string,
+  to: string,
+): Pick<OrderFilters, "dateFrom" | "dateTo"> {
+  const result: Pick<OrderFilters, "dateFrom" | "dateTo"> = {};
+  const fromTrim = from.trim();
+  const toTrim = to.trim();
+  if (fromTrim && DATE_INPUT.test(fromTrim)) {
+    result.dateFrom = calendarDayStartIso(fromTrim);
+  }
+  if (toTrim && DATE_INPUT.test(toTrim)) {
+    result.dateTo = calendarDayEndIso(toTrim);
+  }
+  return result;
+}
+
+export function resolveOrderDateFilters(
+  preset: Parameters<typeof parseQuickDateFilter>[0],
+  customFrom: string,
+  customTo: string,
+): Pick<OrderFilters, "dateFrom" | "dateTo"> {
+  if (customFrom.trim() || customTo.trim()) {
+    return parseCustomDateFilter(customFrom, customTo);
+  }
+  return parseQuickDateFilter(preset);
 }
 
 export function formatOrderDate(iso: string): string {
